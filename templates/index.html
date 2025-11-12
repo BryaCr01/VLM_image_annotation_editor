@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLM Reviewer v2.1</title>
+    <!-- Version 2.1 - Multi-dataset support with debugging -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 8px;
+            font-size: 13px;
+        }
+        
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 4px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+            padding: 10px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 8px;
+            text-align: center;
+            font-size: 18px;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+        
+        button {
+            padding: 6px 12px;
+            font-size: 12px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            background: #0B798D;
+            color: white;
+            transition: background 0.2s;
+        }
+        
+        button:hover {
+            background: #096678;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .image-counter {
+            display: flex;
+            align-items: center;
+            font-weight: 600;
+            color: #333;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 400px 600px;
+            gap: 12px;
+            justify-content: center;
+        }
+        
+        .image-section {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .image-container {
+            width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+        
+        .image-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        .complete-btn {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #0B798D;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .complete-btn:hover {
+            background: #096678;
+        }
+        
+        .image-info {
+            width: 100%;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        
+        .image-info p {
+            margin: 3px 0;
+            color: #555;
+        }
+        
+        .image-info strong {
+            color: #333;
+        }
+        
+        .annotations-section {
+            overflow-y: auto;
+            max-height: calc(100vh - 120px);
+        }
+        
+        .assessment-headers {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 6px;
+            padding: 4px 0;
+            border-bottom: 2px solid #ddd;
+        }
+        
+        .assessment-headers h3 {
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+            margin: 0;
+        }
+        
+        .assessment-headers .ai-header {
+            color: #4CAF50;
+        }
+        
+        .assessment-headers .human-header {
+            color: #FF9800;
+        }
+        
+        .score-category {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 6px;
+            margin-bottom: 6px;
+        }
+        
+        .category-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0B798D;
+            margin-bottom: 4px;
+            text-transform: capitalize;
+        }
+        
+        .assessment-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        
+        .ai-section {
+            background: #fff;
+            padding: 4px 6px;
+            border-radius: 3px;
+            border-left: 2px solid #4CAF50;
+        }
+        
+        .ai-section h4 {
+            display: none; /* Hide the repeated "AI Assessment" headers */
+        }
+        
+        .score-display {
+            font-size: 13px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 2px;
+        }
+        
+        .explanation {
+            font-size: 10px;
+            color: #666;
+            line-height: 1.2;
+        }
+        
+        .human-section {
+            background: #fff;
+            padding: 4px 6px;
+            border-radius: 3px;
+            border-left: 3px solid #B7410E;
+        }
+        
+        .human-section h4 {
+            display: none; /* Hide the repeated "Human Assessment" headers */
+        }
+        
+        .input-group {
+            margin-bottom: 3px;
+        }
+        
+        .input-group:last-child {
+            margin-bottom: 0;
+        }
+        
+        .input-group label {
+            display: block;
+            font-size: 9px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 1px;
+        }
+        
+        .input-group input[type="number"] {
+            width: 60px;
+            padding: 2px 4px;
+            border: 1px solid #ddd;
+            background: white;
+            color: #333;
+            border-radius: 2px;
+            font-size: 11px;
+        }
+        
+        .input-group textarea {
+            width: 100%;
+            padding: 3px 4px;
+            border: 1px solid #ddd;
+            background: white;
+            color: #333;
+            border-radius: 2px;
+            font-size: 10px;
+            resize: vertical;
+            min-height: 32px;
+            max-height: 60px;
+            font-family: inherit;
+            line-height: 1.2;
+        }
+        
+        .save-status {
+            position: fixed;
+            top: 8px;
+            right: 8px;
+            padding: 6px 12px;
+            border-radius: 3px;
+            background: #4CAF50;
+            color: white;
+            font-weight: 600;
+            font-size: 12px;
+            display: none;
+            z-index: 1000;        .loading {
+            text-align: center;
+            padding: 30px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>VLM Reviewer</h1>
+        
+        <div class="controls">
+            <div class="image-counter">
+                <span id="imageCounter">Image 0 of 0</span>
+            </div>
+            <button id="prevBtn" onclick="previousImage()">⬅️ Previous (A)</button>
+            <button id="nextBtn" onclick="nextImage()">Next (S) ➡️</button>
+            <label style="margin-left: 15px;">Jump to: <input type="number" id="jumpToInput" min="1" placeholder="#" style="width: 60px; padding: 4px;" onkeypress="if(event.key==='Enter') jumpToImage()"></label>
+            <button onclick="jumpToImage()">Go</button>
+            <button onclick="saveAnnotations()" style="margin-left: 15px;">💾 Save</button>
+            <button onclick="exportData()">📥 Export CSV</button>
+        </div>
+        
+        <div id="content" class="loading">Loading images...</div>
+        
+        <div style="margin: 20px auto; padding: 10px; background: #f9f9f9; border-radius: 4px; max-width: 1012px;">
+            <label style="font-weight: bold; margin-right: 10px;">Select Dataset:</label>
+            <select id="datasetSelector" onchange="switchDataset()" style="padding: 6px 12px; font-size: 12px; border-radius: 4px; border: 1px solid #ddd;">
+                <option value="">Loading datasets...</option>
+            </select>
+            <span id="datasetInfo" style="margin-left: 10px; font-size: 11px; color: #666;"></span>
+        </div>
+        
+        <div class="save-status" id="saveStatus">Saved!</div>
+    </div>
+    
+    <script>
+        let images = [];
+        let currentIndex = 0;
+        let hasUnsavedChanges = false; // Track if current image has changes
+        
+        // Load available datasets
+        function loadDatasets() {
+            console.log('loadDatasets() called');
+            fetch(`/api/datasets?v=${Date.now()}`)
+                .then(response => {
+                    console.log('Received response:', response);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Dataset data:', data);
+                    const selector = document.getElementById('datasetSelector');
+                    if (!selector) {
+                        console.error('datasetSelector element not found!');
+                        return;
+                    }
+                    selector.innerHTML = '';
+                    
+                    data.datasets.forEach(dataset => {
+                        const option = document.createElement('option');
+                        option.value = dataset.id;
+                        option.textContent = `${dataset.name} (${dataset.annotated}/${dataset.total})`;
+                        option.selected = dataset.active;
+                        selector.appendChild(option);
+                    });
+                    
+                    updateDatasetInfo();
+                })
+                .catch(error => {
+                    console.error('Error loading datasets:', error);
+                });
+        }
+        
+        function updateDatasetInfo() {
+            const selector = document.getElementById('datasetSelector');
+            const selectedOption = selector.options[selector.selectedIndex];
+            const info = document.getElementById('datasetInfo');
+            if (selectedOption) {
+                info.textContent = `Selected: ${selectedOption.textContent}`;
+            }
+        }
+        
+        function switchDataset() {
+            const selector = document.getElementById('datasetSelector');
+            const datasetId = selector.value;
+            
+            if (!datasetId) return;
+            
+            if (hasUnsavedChanges) {
+                if (!confirm('You have unsaved changes. They will be saved before switching. Continue?')) {
+                    return;
+                }
+                saveCurrentAnnotations(() => proceedWithSwitch(datasetId));
+            } else {
+                proceedWithSwitch(datasetId);
+            }
+        }
+        
+        function proceedWithSwitch(datasetId) {
+            // Don't clear content - it will be replaced when image loads
+            
+            fetch('/api/dataset/switch', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({dataset_id: datasetId})
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Switched to dataset:', data.name);
+                // Reload images from new dataset - loadDatasets will be called after image loads
+                loadImages();
+            })
+            .catch(error => {
+                console.error('Error switching dataset:', error);
+            });
+        }
+        
+        // Load all images on page load
+        function loadImages() {
+            fetch(`/api/images?v=${Date.now()}`)
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Data received:', data.count, 'images');
+                images = data.images;
+                
+                if (images && images.length > 0) {
+                    loadAndDisplayImage(0);
+                    console.log(`Loaded ${images.length} images`);
+                } else {
+                    document.getElementById('content').innerHTML = '<p class="loading">No images found</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading images:', error);
+                document.getElementById('content').innerHTML = `<p class="loading">Error loading images: ${error.message}</p>`;
+            });
+        }
+        
+        function loadAndDisplayImage(index) {
+            // Show loading state
+            document.getElementById('content').innerHTML = '<p class="loading">Loading image details...</p>';
+            
+            // Fetch full details for this image
+            fetch(`/api/image/${images[index].index}`)
+                .then(response => response.json())
+                .then(data => {
+                    // Merge scores into the image object
+                    images[index].scores = data.scores;
+                    displayImage(index);
+                })
+                .catch(error => {
+                    console.error('Error loading image details:', error);
+                    document.getElementById('content').innerHTML = `<p class="loading">Error loading image: ${error.message}</p>`;
+                });
+        }
+        
+        function displayImage(index) {
+            currentIndex = index;
+            const image = images[index];
+            hasUnsavedChanges = false; // Reset change tracking for new image
+            
+            // Update counter
+            document.getElementById('imageCounter').textContent = `Image ${index + 1} of ${images.length}`;
+            
+            // Update navigation buttons
+            document.getElementById('prevBtn').disabled = index === 0;
+            document.getElementById('nextBtn').disabled = index === images.length - 1;
+            
+            // Build HTML
+            let html = `
+                <div class="main-content">
+                    <div class="image-section">
+                        <div class="image-container">
+                            <img src="/images/${image.image_path}" alt="${image.photo_id}">
+                        </div>
+                        <div class="image-info">
+                            <p><strong>Photo ID:</strong> ${image.photo_id}</p>
+                            <p><strong>Comment:</strong> ${image.comment || 'N/A'}</p>
+                            ${image.url ? `<p><strong>URL:</strong> <a href="${image.url}" target="_blank">View Original</a></p>` : ''}
+                        </div>
+                        <button class="complete-btn" onclick="completeAndNext()">Autocomplete, show next</button>
+                    </div>
+                    
+                    <div class="annotations-section">
+                        <div class="assessment-headers">
+                            <h3 class="ai-header">AI Assessment</h3>
+                            <h3 class="human-header">Human Assessment</h3>
+                        </div>
+            `;
+            
+            // Add score categories
+            const categoryNames = {
+                'structuralintegrity': 'Structural Integrity',
+                'firesafety': 'Fire Safety',
+                'electricalsafety': 'Electrical Safety',
+                'sliptripfallrisk': 'Slip, Trip and Fall Risk',
+                'foodsafetyhygiene': 'Food Safety & Hygiene',
+                'equipmentmaintenance': 'Equipment Maintenance',
+                'overallcleanliness': 'Overall Cleanliness'
+            };
+            
+            for (let [key, name] of Object.entries(categoryNames)) {
+                const score = image.scores[key];
+                html += `
+                    <div class="score-category">
+                        <div class="category-title">${name}</div>
+                        
+                        <div class="assessment-grid">
+                            <div class="ai-section">
+                                <h4>AI Assessment</h4>
+                                <div class="score-display">Score: ${score.score}</div>
+                                <div class="explanation">${score.explanation || 'N/A'}</div>
+                            </div>
+                            
+                            <div class="human-section">
+                                <h4>Human Assessment</h4>
+                                <div class="input-group">
+                                    <label>Human Score:</label>
+                                    <input type="number" 
+                                           id="human_score_${key}" 
+                                           value="${score.human_score || ''}" 
+                                           min="-1" 
+                                           max="10" 
+                                           step="1"
+                                           onchange="markUnsaved()">
+                                </div>
+                                <div class="input-group">
+                                    <label>Human Explanation:</label>
+                                    <textarea id="human_explanation_${key}" 
+                                              onchange="markUnsaved()">${score.human_explanation || ''}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += `
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('content').innerHTML = html;
+            
+            // Now that the DOM elements exist, load the datasets
+            // Only load on first image display
+            if (index === 0 && !window.datasetsLoaded) {
+                loadDatasets();
+                window.datasetsLoaded = true;
+            }
+        }
+        
+        function previousImage() {
+            if (currentIndex > 0) {
+                // Auto-save if there are unsaved changes
+                if (hasUnsavedChanges) {
+                    saveCurrentAnnotations(() => {
+                        loadAndDisplayImage(currentIndex - 1);
+                    });
+                } else {
+                    loadAndDisplayImage(currentIndex - 1);
+                }
+            }
+        }
+        
+        function nextImage() {
+            if (currentIndex < images.length - 1) {
+                // Auto-save if there are unsaved changes
+                if (hasUnsavedChanges) {
+                    saveCurrentAnnotations(() => {
+                        loadAndDisplayImage(currentIndex + 1);
+                    });
+                } else {
+                    loadAndDisplayImage(currentIndex + 1);
+                }
+            }
+        }
+        
+        function jumpToImage() {
+            const input = document.getElementById('jumpToInput');
+            const imageNum = parseInt(input.value);
+            
+            if (isNaN(imageNum) || imageNum < 1 || imageNum > images.length) {
+                alert(`Please enter a number between 1 and ${images.length}`);
+                return;
+            }
+            
+            const targetIndex = imageNum - 1; // Convert 1-based to 0-based index
+            
+            // Auto-save if there are unsaved changes
+            if (hasUnsavedChanges) {
+                saveCurrentAnnotations(() => {
+                    loadAndDisplayImage(targetIndex);
+                    input.value = ''; // Clear the input
+                });
+            } else {
+                loadAndDisplayImage(targetIndex);
+                input.value = ''; // Clear the input
+            }
+        }
+        
+        function completeAndNext() {
+            const categories = ['structuralintegrity', 'firesafety', 'electricalsafety', 
+                              'sliptripfallrisk', 'foodsafetyhygiene', 'equipmentmaintenance', 
+                              'overallcleanliness'];
+            
+            // Auto-complete empty fields
+            categories.forEach(cat => {
+                const scoreInput = document.getElementById(`human_score_${cat}`);
+                const explanationInput = document.getElementById(`human_explanation_${cat}`);
+                
+                if (scoreInput && (!scoreInput.value || scoreInput.value === '')) {
+                    scoreInput.value = '-1';
+                }
+                
+                if (explanationInput && (!explanationInput.value || explanationInput.value.trim() === '')) {
+                    explanationInput.value = 'no obvious issues';
+                }
+            });
+            
+            // Save and move to next
+            saveCurrentAnnotations(() => {
+                if (currentIndex < images.length - 1) {
+                    loadAndDisplayImage(currentIndex + 1);
+                } else {
+                    const status = document.getElementById('saveStatus');
+                    status.textContent = 'Last image reached!';
+                    status.classList.add('show');
+                    setTimeout(() => {
+                        status.textContent = 'Saved!';
+                        status.classList.remove('show');
+                    }, 2000);
+                }
+            });
+        }
+        
+        function saveCurrentAnnotations(callback) {
+            const image = images[currentIndex];
+            const annotations = {};
+            
+            const categories = ['structuralintegrity', 'firesafety', 'electricalsafety', 
+                              'sliptripfallrisk', 'foodsafetyhygiene', 'equipmentmaintenance', 
+                              'overallcleanliness'];
+            
+            categories.forEach(cat => {
+                const scoreInput = document.getElementById(`human_score_${cat}`);
+                const explanationInput = document.getElementById(`human_explanation_${cat}`);
+                
+                if (scoreInput && explanationInput) {
+                    annotations[cat] = {
+                        human_score: scoreInput.value,
+                        human_explanation: explanationInput.value
+                    };
+                    
+                    // Update local data
+                    image.scores[cat].human_score = scoreInput.value;
+                    image.scores[cat].human_explanation = explanationInput.value;
+                }
+            });
+            
+            fetch('/api/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    index: image.index,
+                    annotations: annotations
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (callback) callback();
+            })
+            .catch(error => {
+                console.error('Error saving:', error);
+            });
+        }
+        
+        function saveAnnotations() {
+            saveCurrentAnnotations(() => {
+                const status = document.getElementById('saveStatus');
+                status.classList.add('show');
+                setTimeout(() => {
+                    status.classList.remove('show');
+                }, 2000);
+            });
+        }
+        
+        function exportData() {
+            // First save current annotations
+            saveCurrentAnnotations(() => {
+                fetch('/api/export')
+                    .then(response => response.json())
+                    .then(data => {
+                        const status = document.getElementById('saveStatus');
+                        status.textContent = `Exported to ${data.filename}`;
+                        status.classList.add('show');
+                        setTimeout(() => {
+                            status.textContent = 'Saved!';
+                            status.classList.remove('show');
+                        }, 3000);
+                    })
+                    .catch(error => {
+                        console.error('Error exporting:', error);
+                        alert('Error exporting data');
+                    });
+            });
+        }
+        
+        function markUnsaved() {
+            hasUnsavedChanges = true;
+        }
+        
+        // Auto-save on window unload
+        window.addEventListener('beforeunload', function (e) {
+            saveCurrentAnnotations();
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Only trigger if not typing in an input/textarea
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                return;
+            }
+            
+            if (e.key === 'a' || e.key === 'A') {
+                e.preventDefault();
+                previousImage();
+            } else if (e.key === 's' || e.key === 'S') {
+                e.preventDefault();
+                nextImage();
+            }
+        });
+        
+        // Initialize on page load - wait for DOM to be ready
+        document.addEventListener('DOMContentLoaded', function() {
+            loadImages();  // Load images first, which will create the DOM elements
+            // loadDatasets will be called after the first image is displayed
+        });
+    </script>
+</body>
+</html>
